@@ -1,0 +1,46 @@
+server:
+  port: ${SERVER_PORT:18080}
+
+spring:
+  application:
+    name: yashandb-druid-compatibility-test
+
+  datasource:
+    url: ${YASDB_URL:jdbc:yasdb://172.16.90.67:1688/REGRESS?productName=Oracle}
+    username: ${YASDB_USER:druid_db}
+    password: ${YASDB_PASS:123456}
+    driver-class-name: ${YASDB_DRIVER_CLASS_NAME:}
+
+    druid:
+      initial-size: 1
+      min-idle: 1
+      max-active: 8
+      max-wait: 5000
+
+      validation-query: ${YASDB_VALIDATION_QUERY:select 1 from dual}
+      test-on-borrow: true
+      test-while-idle: true
+      time-between-eviction-runs-millis: 10000
+
+      stat-view-servlet:
+        enabled: true
+        url-pattern: /druid/*
+      filter:
+        stat:
+          enabled: true
+          db-type: oracle
+          log-slow-sql: true
+          slow-sql-millis: 100
+        wall:
+          enabled: true
+          db-type: oracle
+          config:
+            # 只禁止 DROP TABLE，避免影响现有 DELETE / CRUD 清理流程
+            drop-table-allow: false
+      web-stat-filter:
+        enabled: true
+
+logging:
+  level:
+    com.alibaba.druid: INFO
+
