@@ -30,7 +30,8 @@ spring:
           enabled: true
           db-type: oracle
           log-slow-sql: true
-          slow-sql-millis: 100
+          slow-sql-millis: 1
+          merge-sql: true
         wall:
           enabled: true
           db-type: oracle

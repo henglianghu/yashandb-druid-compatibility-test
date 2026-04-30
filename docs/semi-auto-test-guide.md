@@ -59,6 +59,18 @@
 - 通过（PASS）：`wallBlocked=true`，且 Wall 黑名单/JSON 中可见对应拦截记录（或团队认可的等价证据）。
 - 失败（FAIL）：`wallBlocked=false`，或黑名单无对应记录且无法解释。
 
+### 3.3 W-03 / W-04（误杀与必拦）自动化说明
+
+对应脚本：
+
+- `scripts/auto/run-auto-tests-w03-wall-false-positive.ps1`（默认跑 `wall/w03-legal-sql.txt` + `wall/w03-yashan-syntax.txt`）
+- `scripts/auto/run-auto-tests-w04-wall-must-block.ps1`（`wall/w04-wall-must-block.txt`）
+- 一键：`scripts/auto/run-auto-tests-wall-regression.ps1`
+
+说明：W-03 只断言 **不得被 Wall 误拦**（`wallBlocked=false`）；SQL 在 YashanDB 上执行失败（语法/对象不存在）仍可能打印 WARN，但不作为失败条件。W-04 断言 **必须拦截**（`wallBlocked=true`），与当前 `application.yml` 中 Wall 策略保持一致。
+
+若需对齐 **YashanDB《SQL参考手册》全文语法形态**（产品侧，而非业务 SQL），请阅读 **`docs/wall-yashan-syntax-coverage.md`**，使用 `scripts/tools/extract-yashan-manual-sql.ps1` + `survey-wall-sql-corpus.ps1` 做「语料抽取 + Wall 普查报告」。
+
 ## 4. 执行命令
 
 在项目根目录的 PowerShell 中执行：
@@ -69,6 +81,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\semi-auto\run-semi-auto-m01-u
 
 # W-02 半自动
 powershell -ExecutionPolicy Bypass -File .\scripts\semi-auto\run-semi-auto-w02-manual.ps1
+
+# W-03 + W-04 自动化（Wall 回归）
+powershell -ExecutionPolicy Bypass -File .\scripts\auto\run-auto-tests-wall-regression.ps1
 ```
 
 ## 5. 记录模板（建议）

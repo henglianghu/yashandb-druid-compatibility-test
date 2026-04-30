@@ -34,5 +34,8 @@ build/
 ### VS Code ###
 .vscode/
 
+### Generated Wall / manual SQL corpus (local, large) ###
+scripts/auto/wall/generated/
+
 ### Mac OS ###
 .DS_Store

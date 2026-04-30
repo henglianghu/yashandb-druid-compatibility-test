@@ -1,6 +1,7 @@
 param(
     [string]$BaseUrl = 'http://localhost:18080',
     [string]$SqlFile = '',
+    [string[]]$SqlFiles = @(),
     [int]$TimeoutSec = 10,
     [switch]$StopOnFirstFail
 )
@@ -42,12 +43,25 @@ function Read-SqlLines([string]$path) {
 }
 
 $base = $BaseUrl.TrimEnd('/')
-if ([string]::IsNullOrWhiteSpace($SqlFile)) {
-    $SqlFile = Join-Path (Join-Path $PSScriptRoot 'wall') 'w03-legal-sql.txt'
+$wallDir = Join-Path $PSScriptRoot 'wall'
+
+$fileList = @()
+if (-not [string]::IsNullOrWhiteSpace($SqlFile)) {
+    $fileList = @($SqlFile)
+} elseif ($null -ne $SqlFiles -and $SqlFiles.Count -gt 0) {
+    $fileList = $SqlFiles
+} else {
+    $fileList = @(
+        (Join-Path $wallDir 'w03-legal-sql.txt'),
+        (Join-Path $wallDir 'w03-yashan-syntax.txt')
+    )
 }
 
-Section "W-03 Wall false-positive set (sqlFile=$SqlFile)"
+Section "W-03 Wall false-positive set (files=$($fileList.Count))"
 Write-Host "Target base: $base"
+foreach ($f in $fileList) {
+    Write-Host "  SQL file: $f"
+}
 
 Section "Preflight: app reachable + init tables"
 try {
@@ -65,42 +79,47 @@ try {
     exit 1
 }
 
-$sqls = Read-SqlLines $SqlFile
-if ($sqls.Count -eq 0) {
-    Write-Host '[FAIL] no SQL loaded from file.' -ForegroundColor Red
-    exit 1
-}
-Write-Host ("Loaded SQL count: {0}" -f $sqls.Count)
-
-Section "Execute SQL set via /api/db/sql/execute"
 $allPass = $true
-$idx = 0
-foreach ($sql in $sqls) {
-    $idx++
-    $resp = $null
-    try {
-        $resp = PostForm ($base + '/api/db/sql/execute') @{ sql = $sql }
-    } catch {
-        # 连接口都没打通/超时的情况，直接算失败
-        Write-Host ('[FAIL] #' + $idx + ' request failed :: ' + $_.Exception.Message) -ForegroundColor Red
+$globalIdx = 0
+
+foreach ($sqlPath in $fileList) {
+    Section "File: $sqlPath"
+    $sqls = Read-SqlLines $sqlPath
+    if ($sqls.Count -eq 0) {
+        Write-Host '[FAIL] no SQL loaded from file.' -ForegroundColor Red
         $allPass = $false
         if ($StopOnFirstFail) { break }
         continue
     }
+    Write-Host ("Loaded SQL count: {0}" -f $sqls.Count)
 
-    $blocked = ($resp.wallBlocked -eq $true)
-    if ($blocked) {
-        Write-Host ('[FAIL] #' + $idx + ' wallBlocked=true :: ' + $sql) -ForegroundColor Red
-        if ($resp.exceptionMessage) {
-            Write-Host ('       exceptionMessage=' + $resp.exceptionMessage) -ForegroundColor DarkYellow
+    foreach ($sql in $sqls) {
+        $globalIdx++
+        $resp = $null
+        try {
+            $resp = PostForm ($base + '/api/db/sql/execute') @{ sql = $sql }
+        } catch {
+            Write-Host ('[FAIL] #' + $globalIdx + ' request failed :: ' + $_.Exception.Message) -ForegroundColor Red
+            $allPass = $false
+            if ($StopOnFirstFail) { break }
+            continue
         }
-        $allPass = $false
-        if ($StopOnFirstFail) { break }
-        continue
+
+        $blocked = ($resp.wallBlocked -eq $true)
+        if ($blocked) {
+            Write-Host ('[FAIL] #' + $globalIdx + ' wallBlocked=true :: ' + $sql) -ForegroundColor Red
+            if ($resp.exceptionMessage) {
+                Write-Host ('       exceptionMessage=' + $resp.exceptionMessage) -ForegroundColor DarkYellow
+            }
+            $allPass = $false
+            if ($StopOnFirstFail) { break }
+            continue
+        }
+
+        Write-Host ('[PASS] #' + $globalIdx + ' not Wall-blocked') -ForegroundColor Green
     }
 
-    # W-03 的核心：不能误拦截。至于 SQL 自身是否成功执行（对象/数据是否存在）不是主判据
-    Write-Host ('[PASS] #' + $idx + ' not Wall-blocked' ) -ForegroundColor Green
+    if ($StopOnFirstFail -and -not $allPass) { break }
 }
 
 Section "Result"
@@ -110,4 +129,3 @@ if ($allPass) {
 }
 Write-Host '[AUTO TEST RESULT] FAIL (W-03)' -ForegroundColor Red
 exit 1
-

@@ -1,0 +1,7 @@
+# W-04：必须被 Wall 拦截的 SQL（判据：wallBlocked=true）
+# 依赖 application.yml：filter.wall.enabled=true，且 drop-table-allow=false 等策略与下述用例一致。
+# 每行一条；空行与 # / -- 开头行忽略。
+
+DROP TABLE DRUID_COMPAT_W04_DROP_DUMMY_A
+DROP TABLE DRUID_COMPAT_W04_DROP_DUMMY_B
+DROP TABLE DRUID_COMPAT_W04_DROP_DUMMY_C
