@@ -75,17 +75,124 @@ public class DbSmokeController {
 
     @PostMapping("/db/init")
     public Map<String, Object> initTable() throws Exception {
-        String ddl = "CREATE TABLE DRUID_COMPAT_TEST (ID NUMBER PRIMARY KEY, NAME VARCHAR2(100))";
+        String ddlMain = "CREATE TABLE DRUID_COMPAT_TEST (ID NUMBER PRIMARY KEY, NAME VARCHAR2(100))";
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement ps = conn.prepareStatement(ddl)) {
+             PreparedStatement ps = conn.prepareStatement(ddlMain)) {
             ps.execute();
         } catch (SQLException ex) {
             // Keep init idempotent for manual repeated tests.
+        }
+        String ddlRef = "CREATE TABLE DRUID_COMPAT_REF (REF_ID NUMBER PRIMARY KEY, TEST_ID NUMBER, NOTE VARCHAR2(200))";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(ddlRef)) {
+            ps.execute();
+        } catch (SQLException ex) {
+            // idempotent
         }
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         out.put("table", "DRUID_COMPAT_TEST");
+        out.put("refTable", "DRUID_COMPAT_REF");
+        return out;
+    }
+
+    /**
+     * 扩展场景：仅建从表（与 {@link #initTable} 中幂等 DDL 相同）。便于文档与旧脚本兼容；
+     * 自动化 v4 仅依赖 {@code POST /api/db/init} 即可创建两张表。
+     */
+    @PostMapping("/db/initAdvanced")
+    public Map<String, Object> initAdvanced() throws Exception {
+        String ddl = "CREATE TABLE DRUID_COMPAT_REF (REF_ID NUMBER PRIMARY KEY, TEST_ID NUMBER, NOTE VARCHAR2(200))";
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(ddl)) {
+            ps.execute();
+        } catch (SQLException ex) {
+            // idempotent
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("table", "DRUID_COMPAT_REF");
+        return out;
+    }
+
+    @PostMapping("/db/ref/insert")
+    public Map<String, Object> refInsert(@RequestParam("refId") long refId,
+                                         @RequestParam("testId") long testId,
+                                         @RequestParam("note") String note) throws Exception {
+        String sql = "INSERT INTO DRUID_COMPAT_REF(REF_ID, TEST_ID, NOTE) VALUES(?, ?, ?)";
+        int rows;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, refId);
+            ps.setLong(2, testId);
+            ps.setString(3, note);
+            rows = ps.executeUpdate();
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("rows", rows);
+        return out;
+    }
+
+    @DeleteMapping("/db/ref/deleteByTestId")
+    public Map<String, Object> refDeleteByTestId(@RequestParam("testId") long testId) throws Exception {
+        String sql = "DELETE FROM DRUID_COMPAT_REF WHERE TEST_ID=?";
+        int rows;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, testId);
+            rows = ps.executeUpdate();
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("rows", rows);
+        return out;
+    }
+
+    @GetMapping("/db/joinList")
+    public List<Map<String, Object>> joinList() throws Exception {
+        String sql = "SELECT t.ID AS ID, t.NAME AS NAME, r.NOTE AS NOTE "
+                + "FROM DRUID_COMPAT_TEST t "
+                + "LEFT JOIN DRUID_COMPAT_REF r ON t.ID = r.TEST_ID "
+                + "ORDER BY t.ID";
+        List<Map<String, Object>> result = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("id", rs.getLong("ID"));
+                row.put("name", rs.getString("NAME"));
+                row.put("note", rs.getString("NOTE"));
+                result.add(row);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 批量插入主表：用于产生多条不同 SQL 指纹（Stat 聚合更真实）。
+     */
+    @PostMapping("/db/batchInsert")
+    public Map<String, Object> batchInsert(@RequestParam("startId") long startId,
+                                           @RequestParam("count") int count,
+                                           @RequestParam(value = "namePrefix", defaultValue = "batch_") String namePrefix)
+            throws Exception {
+        if (count < 1 || count > 500) {
+            throw new IllegalArgumentException("count must be in [1,500]");
+        }
+        String sql = "INSERT INTO DRUID_COMPAT_TEST(ID, NAME) VALUES(?, ?)";
+        int total = 0;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 0; i < count; i++) {
+                long id = startId + i;
+                ps.setLong(1, id);
+                ps.setString(2, namePrefix + id);
+                total += ps.executeUpdate();
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("rows", total);
         return out;
     }
 

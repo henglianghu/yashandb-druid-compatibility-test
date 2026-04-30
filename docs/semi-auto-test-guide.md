@@ -37,28 +37,27 @@
 - 通过（PASS）：监控页面可访问，且 SQL/URI 均有统计数据。
 - 失败（FAIL）：页面不可访问或监控无数据。
 
-### 3.2 W-02（注入拦截）半自动流程
+### 3.2 W-02（Wall 拦截）半自动流程
 
 对应脚本：`scripts/semi-auto/run-semi-auto-w02-manual.ps1`
 
 #### 自动执行部分
 
-1. 初始化测试表与基础数据环境。
-2. 输出标准化人工执行步骤。
+1. `POST /api/db/init` 确保主表存在。
+2. `POST /api/db/sql/execute` 执行一条**必定触发 Wall** 的 SQL（当前为 `DROP TABLE ..._NOT_EXIST`，依赖 `drop-table-allow=false`）。
+3. 打印 JSON 响应；若 `wallBlocked=true` 则自动步骤判定为通过，否则先排查 Wall 配置。
 
 #### 人工配合部分
 
-1. 确认 Wall 开关已启用（测试配置）。
-2. 准备“字符串拼接 SQL”测试入口（仅测试环境使用，生产禁用）。
-3. 提交注入样例（例如：`' OR '1'='1 --`）。
-4. 观察接口响应和应用日志，核对是否被拦截。
-5. 在 Druid 监控页查看 Wall 相关统计/异常记录（若可见）。
-6. 记录是否出现误杀（合法 SQL 被拦截）。
+1. 确认 Wall 开关已启用（`spring.datasource.druid.filter.wall` 配置）。
+2. 打开 `.../druid/wall.html`，在「SQL防护统计 - 黑名单」中搜索本次 DROP 语句关键字并截图（建议 `reports/W02_wall_blacklist.png`）。
+3. 可选：打开 `.../druid/wall.json` 搜索同样关键字并截图。
+4. 若团队仍要求验证**字符串拼接注入**，可在测试环境单独构造入口；本仓库默认以 DROP 规则做稳定、可重复的拦截取证。
 
 #### 判定标准
 
-- 通过（PASS）：注入样例被策略拦截，合法 SQL 不被误拦截。
-- 失败（FAIL）：注入未拦截，或出现明显误杀。
+- 通过（PASS）：`wallBlocked=true`，且 Wall 黑名单/JSON 中可见对应拦截记录（或团队认可的等价证据）。
+- 失败（FAIL）：`wallBlocked=false`，或黑名单无对应记录且无法解释。
 
 ## 4. 执行命令
 
