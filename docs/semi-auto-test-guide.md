@@ -1,4 +1,4 @@
-# 半自动化测试操作说明（Druid + YashanDB）
+# 自动化测试操作说明（Druid + YashanDB）
 
 ## 1. 文档目的
 
