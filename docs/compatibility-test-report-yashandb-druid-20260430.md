@@ -224,24 +224,51 @@
   - `JdbcUtils.getDbType(url,null) = oracle`
   - 启动与测试过程中未出现 `not support oracle driver x.y`（initCheck 兼容路径生效）
 
-## 4. 风险、问题与建议
 
-### 4.1 Wall 解析缺口的定位与处理建议
+## 4.单元测试
+Druid 主仓单测回归：在 JDK 17 环境执行 mvn test，Reactor 全模块（含 Boot2/Boot3/Boot4 starter）均 SUCCESS，Failures=0 Errors=0。 
+单元测试打印信息如下：
+
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.227 s - in com.alibaba.druid.spring.boot4.testcase.Issue1796TestCase
+[INFO]
+[INFO] Results:
+[INFO]
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO]
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary:
+[INFO]
+[INFO] druid-parent 1.2.28 ................................ SUCCESS [  0.633 s]
+[INFO] druid 1.2.28 ....................................... SUCCESS [01:50 min]
+[INFO] druid-spring-boot-starter 1.2.28 ................... SUCCESS [  6.308 s]
+[INFO] druid-wrapper 1.2.28 ............................... SUCCESS [  0.097 s]
+[INFO] druid-demo-petclinic 2.7.18 ........................ SUCCESS [  2.158 s]
+[INFO] druid-spring-boot-3-starter 1.2.28 ................. SUCCESS [  5.251 s]
+[INFO] druid-spring-boot-4-starter 1.2.28 ................. SUCCESS [  5.916 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  02:10 min
+[INFO] Finished at: 2026-05-06T15:08:22+08:00
+[INFO] ------------------------------------------------------------------------
+PS E:\code\open_project\druid>
+  
+
+## 5. 风险、问题与建议
+
+### 5.1 Wall 解析缺口的定位与处理建议
 
 Wall 普查中 “SELECT-like 且 wallBlocked=75” 的主因是 **Druid Oracle Parser 解析覆盖不足/语法差异**。建议：
 
 - 将报告中的“Oracle 支持但 parser 失败”的语句作为 **P0 兼容缺口清单**，逐条最小复现并推动 Druid Parser/Wall 修复或给出改写建议。
 - 对“明显非 Oracle 方言”的语句作为 Out-of-scope 语料过滤，避免污染 KPI。
 
-### 4.2 发布建议
+### 5.2 发布建议
 
-在当前证据集下，建议对外发布并附带：
+可对外进行发布，但建议在当前完成的测试证据集下，对测试发现的不兼容项进行说明。
 
-- 本报告 + `docs/wall-survey-report-20260430.md`
-- M-03 evidence JSON（before/after）
-- R-01A Summary 与 P-03B 输出摘要
 
-## 5. 附件与引用
+## 6. 附件与引用
 
 - 测试矩阵：`docs/compatibility-test-matrix.md`
 - 半自动说明：`docs/semi-auto-test-guide.md`

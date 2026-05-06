@@ -14,6 +14,65 @@
 - 半自动脚本目录：`scripts/semi-auto`
 - 测试证据建议目录：`reports`
 
+
+
+## 3. 全自动化测试用例
+
+//进入测试程序的目录
+
+cd E:\code\open_project\yashandb-druid-compatibility-test
+
+//启动测试程序
+
+mvn -DskipTests spring-boot:run
+
+//基础门禁（适配推断 + CRUD + 事务 + Wall(DROP) + 异常 + Stat 基础流量）
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\auto\run-auto-tests-v3.ps1
+
+//增强 SQL（JOIN + 批量）
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\auto\run-auto-tests-v4.ps1
+
+//数据类型 DML + 复杂查询（S-08）
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\auto\run-auto-tests-s08-datatypes.ps1 -BaseUrl http://localhost:18080
+
+//连接池专项（P-02 ）
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\auto\run-auto-tests-p02-idle-evict.ps1 -BaseUrl http://localhost:18080
+
+//连接池专项（P-04）
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\auto\run-auto-tests-p04-pool-exhaustion.ps1 -BaseUrl http://localhost:18080
+
+//并发（P-03 + P-03B）
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\auto\run-auto-tests-p03-concurrency.ps1 -BaseUrl http://localhost:18080
+
+//并发（P-03 + P-03B）
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\auto\run-auto-tests-p03b-concurrency-mix.ps1 -BaseUrl http://localhost:18080
+
+//Stat 慢 SQL 证据（M-03）
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\auto\run-auto-tests-m03-slow-sql.ps1 -BaseUrl http://localhost:18080
+
+//Wall 回归（W-03 + W-04 一键）
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\auto\run-auto-tests-wall-regression.ps1 -BaseUrl http://localhost:18080
+
+//Wall 手册语料“全量普查”（耗时较长，建议按需/周期性跑）
+
+$env:YASHANDB_SQL_MANUAL_ROOT = "D:\MySpace\YaShanDB\用户手册\SQL参考手册"
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\tools\extract-yashan-manual-sql.ps1 -SelfCheck
+
+//再普查
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\tools\survey-wall-sql-corpus.ps1
+
+
 ## 3. 半自动用例清单
 
 ### 3.1 M-01（监控数据可见）半自动流程
